@@ -1,0 +1,84 @@
+name: Release Obsidian plugin
+
+on:
+  push:
+    tags:
+      - "*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: node --check main.js
+        run: node --check main.js
+
+      - name: Determine release channel
+        id: channel
+        run: |
+          tag="${{ github.ref_name }}"
+
+          # Plain "X.Y.Z" tags are stable/latest releases. Anything with a
+          # semver pre-release suffix (e.g. "0.3.0-beta.1") is a beta build,
+          # published as a GitHub pre-release.
+          if [[ "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "channel=stable" >> "$GITHUB_OUTPUT"
+          else
+            echo "channel=beta" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify manifest.json matches a stable tag
+        if: steps.channel.outputs.channel == 'stable'
+        run: |
+          tag="${{ github.ref_name }}"
+          manifest_version=$(node -p "require('./manifest.json').version")
+
+          # BRAT (this plugin's only realistic install path — it's a
+          # prototype, never headed for the Community Store) reads
+          # manifest.json from the release asset, not this repo, but keeping
+          # the committed manifest.json in sync with the latest stable tag
+          # still matters: it's what a user reads before installing, and
+          # what a manual copy/clone picks up straight off `main`.
+          if [ "$tag" != "$manifest_version" ]; then
+            echo "::error::Tag $tag does not match manifest.json's version ($manifest_version). Bump manifest.json's version to $tag before tagging a stable release."
+            exit 1
+          fi
+
+      - name: Stamp beta version into the packaged manifest.json
+        if: steps.channel.outputs.channel == 'beta'
+        run: |
+          # Deliberately does NOT touch the manifest.json committed to
+          # main/any branch - only this CI workspace's copy, which is what
+          # gets uploaded as the release asset. Betas are never merged into
+          # manifest.json on main, precisely so anyone reading the repo
+          # (rather than installing a specific beta via BRAT) never sees a
+          # beta version.
+          node -e "
+            const fs = require('fs');
+            const m = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+            m.version = process.env.TAG;
+            fs.writeFileSync('manifest.json', JSON.stringify(m, null, '\t'));
+          "
+        env:
+          TAG: ${{ github.ref_name }}
+
+      - name: Create release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${{ github.ref_name }}"
+          prerelease_flag=""
+          if [ "${{ steps.channel.outputs.channel }}" = "beta" ]; then
+            prerelease_flag="--prerelease"
+          fi
+
+          gh release create "$tag" \
+            --title="$tag" \
+            --generate-notes \
+            $prerelease_flag \
+            main.js manifest.json

@@ -27,7 +27,17 @@ page) and sends the result to your local server's `/chat/completions`
 endpoint with a vision-capable model, using the response as that page's text
 in the generated markdown.
 
-## Setup
+## Install via BRAT
+
+This plugin isn't on the Community Plugin Store (it's a prototype and never
+will be) — install a tagged release via
+[BRAT](https://tfthacker.com/BRAT):
+
+- Install the BRAT plugin via Community Plugin Search.
+- [Read the docs](https://tfthacker.com/BRAT).
+- Add `https://github.com/philips/supernote-obsidian-ocr-llm`.
+
+## Manual install
 
 1. In your local LLM app (Jan.ai, LM Studio, Ollama, etc.), load a
    **vision-capable** model (e.g. a LLaVA/Moondream/Qwen-VL build — most
@@ -35,7 +45,8 @@ in the generated markdown.
    its OpenAI-compatible local API server. The default below matches Jan.ai's
    own default port (`http://127.0.0.1:1337/v1`); change it in settings for
    other apps.
-2. Clone (or copy) this repo into
+2. Copy `main.js` and `manifest.json` — from a [release](https://github.com/philips/supernote-obsidian-ocr-llm/releases),
+   or by cloning this repo — into
    `<your vault>/.obsidian/plugins/llm-page-ocr/` (folder name doesn't need
    to match; `manifest.json`'s `id` is what matters).
 3. Enable both **Supernote (Unofficial)** and **Supernote LLM Page OCR

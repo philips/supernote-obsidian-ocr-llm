@@ -1,14 +1,16 @@
 # Releasing this example
 
 This plugin is a prototype/example (see README.md), not a published Obsidian
-community plugin, so its "release process" is intentionally lighter-weight
-than a full community plugin's: no build step, no CI pipeline, no
-community-store submission.
+community plugin, so its release process is lighter-weight than a full
+community plugin's: no build step, no community-store submission. There is
+a small release workflow (`.github/workflows/release.yml`) — its only job is
+packaging a tag into a GitHub Release for [BRAT](https://tfthacker.com/BRAT)
+to install, since that's this plugin's one realistic distribution path.
 
 ## When to bump the version
 
 Bump `manifest.json`'s `version` (semver) whenever you change this plugin's
-*behavior* in a way a user copying/pulling this repo would notice:
+*behavior* in a way a user installing this repo would notice:
 
 - Settings added, removed, or changed meaning (e.g. a new default prompt)
 - Request/response handling changes (endpoint path, payload shape, error
@@ -18,8 +20,7 @@ Bump `manifest.json`'s `version` (semver) whenever you change this plugin's
 Skip the bump for pure comments/docs/internal refactors with no observable
 change.
 
-There's no enforced scheme (no CI check tying the tag to `manifest.json`) —
-just increment sensibly:
+Just increment sensibly:
 
 - **Patch** (`0.1.0` -> `0.1.1`): bug fixes, wording/prompt tweaks, no new
   settings or behavior a user has to opt into.
@@ -54,11 +55,12 @@ breaks this plugin.
 
 ## Pre-release checklist
 
-No build step means "release" is really just "commit," but confirm before
+No build step means most of "release" is just "commit," but confirm before
 tagging a version bump:
 
 - `node --check main.js` passes (catches syntax errors; there's no
-  bundler/TS to catch anything else).
+  bundler/TS to catch anything else — the release workflow also runs this
+  as a gate before publishing).
 - Manual smoke test in a real vault:
   - Fresh install (or reload) registers with the Supernote plugin —
     `app.plugins.plugins['supernote'].pageTextProcessors.size` is 1.
@@ -67,11 +69,31 @@ tagging a version bump:
     notice and comes back with transcribed, reflowed Markdown text.
   - Disabling the plugin cleanly unregisters (no errors on next export).
 
+## Cutting a release
+
+1. Bump and commit `manifest.json`'s `version` (see above) on `main` first —
+   the release workflow's stable-channel check fails the tag otherwise.
+2. Tag the commit that carries that bump with the *exact* version string, no
+   `v` prefix (matches `manifest.json`, and BRAT/Obsidian's own convention):
+
+   ```
+   git tag 0.2.0
+   git push origin 0.2.0
+   ```
+3. `.github/workflows/release.yml` picks up the tag push, verifies it
+   matches `manifest.json`, and publishes a GitHub Release with `main.js`
+   and `manifest.json` attached — nothing else to do.
+
+**Beta/pre-release tags**: a tag with a semver pre-release suffix (e.g.
+`0.3.0-beta.1`) publishes as a GitHub pre-release instead, and skips the
+"tag matches manifest.json" check — the workflow stamps that version into
+the *release asset's* `manifest.json` only, never into the committed one on
+`main`. That keeps a beta version from ever being what someone reading the
+repo (rather than installing a specific beta via BRAT) sees.
+
 ## Distribution
 
-There's no GitHub Release, zip, or community-store listing for this example
-— it's distributed by cloning or symlinking this repo into a vault's
-`.obsidian/plugins/`, tracking whatever's on `main` (see README.md's Setup
-section). If you want a stable snapshot to point someone at instead of a
-moving `main`, a lightweight git tag (e.g. `v0.2.0`) on the commit that
-bumped `manifest.json` is enough — no release workflow needed.
+Distributed via [BRAT](https://tfthacker.com/BRAT) (see README.md's Install
+section) pointed at this repo, which installs the latest GitHub Release —
+or by cloning/copying this repo directly, which tracks whatever's on `main`
+instead of a tagged snapshot.
